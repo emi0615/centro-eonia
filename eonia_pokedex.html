@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pokédex Eonia</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{--navy:#10234b;--blue:#2879d8;--sky:#dff1ff;--ink:#17233c;--muted:#65738a;--line:#dce5f0;--bg:#f3f7fc;--white:#fff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,Arial,sans-serif}
+    header{background:linear-gradient(120deg,#10234b,#1768b5);color:white;padding:22px max(20px,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:12px}.ball{width:42px;height:42px;border:4px solid white;border-radius:50%;background:linear-gradient(to bottom,#ef5350 0 46%,#fff 46% 54%,#fff 54%);position:relative}.ball:after{content:"";position:absolute;width:12px;height:12px;border:3px solid var(--navy);background:white;border-radius:50%;left:11px;top:11px}
+    h1{font-size:22px;margin:0}header p{margin:3px 0 0;color:#d8eaff;font-size:13px}
+    main{max-width:1180px;margin:28px auto;padding:0 18px}.panel{background:white;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 8px 24px #18345b0b;margin-bottom:20px}
+    h2{font-size:19px;margin:0 0 16px}.muted{color:var(--muted);font-size:14px}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    input,select,textarea,button{font:inherit}input,select,textarea{border:1px solid #cbd7e5;border-radius:10px;padding:11px 12px;background:white;color:var(--ink);min-width:0}
+    input:focus,select:focus,textarea:focus{outline:3px solid #cde6ff;border-color:var(--blue)}button{border:0;border-radius:10px;padding:11px 16px;background:var(--blue);color:white;font-weight:700;cursor:pointer}button.secondary{background:#e9f2fc;color:#174b83}button.danger{background:#fff0f0;color:#b42318}button:disabled{opacity:.5;cursor:not-allowed}
+    .hidden{display:none!important}.login{max-width:440px;margin:8vh auto}.login input{width:100%;margin:6px 0}.login button{width:100%;margin-top:10px}
+    .toolbar{display:grid;grid-template-columns:1fr 190px;gap:12px;margin-bottom:18px}.toolbar input{width:100%}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
+    .card{background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;transition:.18s}.card:hover{transform:translateY(-3px);box-shadow:0 10px 24px #18345b15}
+    .art{height:155px;background:radial-gradient(circle,#fff 0,#edf6ff 70%);display:grid;place-items:center;padding:10px}.art img{max-width:100%;max-height:140px;object-fit:contain}.placeholder{font-size:52px;color:#9ab6d4}
+    .cardbody{padding:13px}.number{color:var(--muted);font-size:12px;font-weight:700}.name{font-size:17px;font-weight:800;margin:3px 0 9px;text-transform:capitalize}.types{display:flex;gap:6px;flex-wrap:wrap}.type{font-size:11px;font-weight:800;color:#fff;padding:5px 9px;border-radius:20px;text-transform:uppercase;background:#7b8794}
+    .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.formgrid label{font-size:13px;font-weight:700;color:#45536a;display:flex;flex-direction:column;gap:6px}.formgrid .wide{grid-column:1/-1}.formgrid input,.formgrid select,.formgrid textarea{width:100%}
+    .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}.status{padding:10px 12px;border-radius:10px;background:#edf6ff;color:#174b83;font-size:13px;margin-top:12px}.status.error{background:#fff0f0;color:#a32121}
+    .detailtop{display:flex;gap:22px;align-items:center;flex-wrap:wrap}.detailimage{width:220px;height:220px;background:#edf6ff;border-radius:16px;display:grid;place-items:center}.detailimage img{max-width:95%;max-height:95%;object-fit:contain}.detailinfo{flex:1;min-width:220px}
+    .small{font-size:12px;color:var(--muted)}.top-actions{display:flex;gap:8px;align-items:center}
+    @media(max-width:600px){.toolbar{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}.detailimage{width:100%;height:200px}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="ball"></div><div><h1>Pokédex Eonia</h1><p>Tu región, tus descubrimientos.</p></div></div>
+  <div class="top-actions"><span id="userLabel" class="small" style="color:#d8eaff"></span><button id="logoutBtn" class="secondary hidden">Cerrar sesión</button></div>
+</header>
+<main>
+  <section id="loginView" class="panel login">
+    <h2>Acceso privado</h2><p class="muted">Iniciá sesión con tu usuario administrador de Supabase.</p>
+    <form id="loginForm"><input id="email" type="email" placeholder="Correo electrónico" autocomplete="username" required><input id="password" type="password" placeholder="Contraseña" autocomplete="current-password" required><button type="submit">Entrar a la Pokédex</button></form>
+    <div id="loginStatus" class="status hidden"></div>
+  </section>
+
+  <section id="appView" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px"><div><h2 style="margin-bottom:4px">Pokémon de Eonia</h2><div id="countLabel" class="muted">Cargando registros…</div></div><button id="newBtn">＋ Agregar Pokémon</button></div>
+      <div class="toolbar"><input id="search" placeholder="Buscar por nombre o número…"><select id="typeFilter"><option value="">Todos los tipos</option></select></div>
+      <div id="pokemonGrid" class="grid"></div><div id="emptyState" class="muted hidden">Todavía no hay Pokémon cargados. ¡Agregá el primero!</div>
+      <div id="listStatus" class="status hidden"></div>
+    </div>
+    <section id="editor" class="panel hidden">
+      <h2 id="editorTitle">Agregar Pokémon</h2>
+      <form id="pokemonForm">
+        <div class="formgrid">
+          <label>Número Eonia<input id="number" type="number" min="1" required></label>
+          <label>Nombre<input id="name" maxlength="60" required></label>
+          <label>Tipo 1<select id="type1" required></select></label>
+          <label>Tipo 2 (opcional)<select id="type2"><option value="">Sin segundo tipo</option></select></label>
+          <label>Imagen normal<input id="normalImage" type="file" accept="image/*"></label>
+          <label>Imagen shiny<input id="shinyImage" type="file" accept="image/*"></label>
+          <label class="wide">Descripción<textarea id="description" rows="3" placeholder="Descripción de la Pokédex…"></textarea></label>
+        </div>
+        <div class="actions"><button type="submit">Guardar Pokémon</button><button type="button" class="secondary" id="cancelEdit">Cancelar</button></div>
+        <div id="editorStatus" class="status hidden"></div>
+      </form>
+    </section>
+    <section id="detail" class="panel hidden">
+      <div class="row" style="justify-content:space-between"><h2>Ficha del Pokémon</h2><button class="secondary" id="closeDetail">Volver</button></div>
+      <div class="detailtop"><div class="detailimage"><img id="detailImage" alt=""></div><div class="detailinfo"><div id="detailNumber" class="number"></div><h2 id="detailName" style="font-size:28px;text-transform:capitalize;margin:5px 0 12px"></h2><div id="detailTypes" class="types"></div><p id="detailDescription"></p><div class="actions"><button id="toggleShiny" class="secondary">Ver shiny</button><button id="editDetail">Editar</button><button id="deleteDetail" class="danger">Eliminar</button></div></div></div>
+    </section>
+  </section>
+</main>
+<script>
+(() => {
+  const SUPABASE_URL = "https://hlwrvdrwkgqqaxfvddhw.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_uUJWs_eCCzyKX3qvUL51mg_VELRfcf4";
+  const ADMIN_UID = "485d94ef-e5a8-4cb5-892c-b6cd6b2d47f6";
+  const BUCKET = "pokemon-images";
+  const TYPES = ["Normal","Fuego","Agua","Planta","Eléctrico","Hielo","Lucha","Veneno","Tierra","Volador","Psíquico","Bicho","Roca","Fantasma","Dragón","Siniestro","Acero","Hada"];
+  const TYPE_COLORS = {Normal:"#929aa5",Fuego:"#ef6b43",Agua:"#4298dc",Planta:"#55a968",Eléctrico:"#d7ae24",Hielo:"#62bfc0",Lucha:"#bd554d",Veneno:"#9860a8",Tierra:"#b18a50",Volador:"#8296d5",Psíquico:"#df6b91",Bicho:"#8c9d38",Roca:"#9a8b62",Fantasma:"#7163a6",Dragón:"#6653bd",Siniestro:"#5c5360",Acero:"#8294a4",Hada:"#d989b7"};
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const $ = id => document.getElementById(id);
+  let records = [], current = null, detailShiny = false, editId = null;
+  const show = (el, yes=true) => el.classList.toggle("hidden", !yes);
+  function status(id, message, error=false){const el=$(id);el.textContent=message;el.classList.remove("hidden","error");if(error)el.classList.add("error");}
+  function fillTypes(){["type1","type2","typeFilter"].forEach(id=>{const el=$(id);const first=el.options[0];el.innerHTML="";if(first)el.append(first);TYPES.forEach(t=>{const o=document.createElement("option");o.value=t;o.textContent=t;el.append(o);});});}
+  function typeTag(t){const s=document.createElement("span");s.className="type";s.textContent=t;s.style.background=TYPE_COLORS[t]||"#7b8794";return s;}
+  async function signedImage(path){if(!path)return "";const {data,error}=await db.storage.from(BUCKET).createSignedUrl(path,3600);if(error){console.warn(error);return "";}return data.signedUrl;}
+  async function refresh(){status("listStatus","Actualizando Pokédex…");const {data,error}=await db.from("pokemon").select("*").order("numero");if(error){status("listStatus","No se pudieron cargar los Pokémon: "+error.message,true);return;}records=data||[];render();$("listStatus").classList.add("hidden");}
+  function render(){const q=$("search").value.trim().toLowerCase(),t=$("typeFilter").value;const list=records.filter(p=>(!q||String(p.numero).includes(q)||p.nombre.toLowerCase().includes(q))&&(!t||p.tipo_1===t||p.tipo_2===t));$("pokemonGrid").innerHTML="";$("countLabel").textContent=`${records.length} Pokémon registrados`;show($("emptyState"),list.length===0);list.forEach(p=>{const card=document.createElement("article");card.className="card";const art=document.createElement("div");art.className="art";const img=document.createElement("img");img.alt=p.nombre;art.append(img);signedImage(p.imagen_url).then(url=>{if(url)img.src=url;else img.replaceWith(Object.assign(document.createElement("span"),{className:"placeholder",textContent:"✦"}));});const body=document.createElement("div");body.className="cardbody";const n=document.createElement("div");n.className="number";n.textContent="#"+String(p.numero).padStart(3,"0");const name=document.createElement("div");name.className="name";name.textContent=p.nombre;const types=document.createElement("div");types.className="types";types.append(typeTag(p.tipo_1));if(p.tipo_2)types.append(typeTag(p.tipo_2));body.append(n,name,types);card.append(art,body);card.addEventListener("click",()=>openDetail(p));$("pokemonGrid").append(card);});}
+  function openDetail(p){current=p;detailShiny=false;show($("detail"));show($("editor"),false);$("detailNumber").textContent="#"+String(p.numero).padStart(3,"0");$("detailName").textContent=p.nombre;$("detailDescription").textContent=p.descripcion||"Sin descripción."; $("detailTypes").innerHTML="";$("detailTypes").append(typeTag(p.tipo_1));if(p.tipo_2)$("detailTypes").append(typeTag(p.tipo_2));setDetailImage();$("detail").scrollIntoView({behavior:"smooth"});}
+  async function setDetailImage(){const path=detailShiny?(current.imagen_shiny_url||current.imagen_url):current.imagen_url;const url=await signedImage(path);$("detailImage").src=url||"";$("toggleShiny").textContent=detailShiny?"Ver normal":"Ver shiny";}
+  function openEditor(p=null){editId=p?.id||null;$("editorTitle").textContent=p?"Editar Pokémon":"Agregar Pokémon";$("number").value=p?.numero??(records.length?Math.max(...records.map(x=>x.numero))+1:1);$("name").value=p?.nombre||"";$("type1").value=p?.tipo_1||"Normal";$("type2").value=p?.tipo_2||"";$("description").value=p?.descripcion||"";$("normalImage").value="";$("shinyImage").value="";$("editorStatus").classList.add("hidden");show($("editor"));show($("detail"),false);$("editor").scrollIntoView({behavior:"smooth"});}
+  async function upload(file,oldPath){if(!file)return oldPath||null;const ext=(file.name.split(".").pop()||"img").replace(/[^a-zA-Z0-9]/g,"").toLowerCase();const path=`${crypto.randomUUID()}.${ext}`;const {error}=await db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;if(oldPath){await db.storage.from(BUCKET).remove([oldPath]);}return path;}
+  $("loginForm").addEventListener("submit",async e=>{e.preventDefault();status("loginStatus","Ingresando…");const {data,error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){status("loginStatus",error.message,true);return;}if(data.user.id!==ADMIN_UID){await db.auth.signOut();status("loginStatus","Esta cuenta no está autorizada como administradora.",true);return;}await enterApp(data.user);});
+  async function enterApp(user){$("userLabel").textContent=user.email;show($("logoutBtn"));show($("loginView"),false);show($("appView"));await refresh();}
+  $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();show($("appView"),false);show($("loginView"));show($("logoutBtn"),false);$("userLabel").textContent="";});
+  $("newBtn").addEventListener("click",()=>openEditor());$("cancelEdit").addEventListener("click",()=>show($("editor"),false));$("closeDetail").addEventListener("click",()=>show($("detail"),false));
+  $("search").addEventListener("input",render);$("typeFilter").addEventListener("change",render);
+  $("toggleShiny").addEventListener("click",()=>{detailShiny=!detailShiny;setDetailImage();});
+  $("editDetail").addEventListener("click",()=>openEditor(current));
+  $("deleteDetail").addEventListener("click",async()=>{if(!current||!confirm(`¿Eliminar a ${current.nombre} de la Pokédex?`))return;const {error}=await db.from("pokemon").delete().eq("id",current.id);if(error){alert("No se pudo eliminar: "+error.message);return;}show($("detail"),false);await refresh();});
+  $("pokemonForm").addEventListener("submit",async e=>{e.preventDefault();try{status("editorStatus","Guardando Pokémon…");const old=editId?records.find(p=>p.id===editId):null;const normal=await upload($("normalImage").files[0],old?.imagen_url);const shiny=await upload($("shinyImage").files[0],old?.imagen_shiny_url);const payload={numero:Number($("number").value),nombre:$("name").value.trim(),tipo_1:$("type1").value,tipo_2:$("type2").value||null,imagen_url:normal,imagen_shiny_url:shiny,descripcion:$("description").value.trim()};let result;if(editId)result=await db.from("pokemon").update(payload).eq("id",editId);else result=await db.from("pokemon").insert(payload);if(result.error)throw result.error;show($("editor"),false);await refresh();}catch(err){status("editorStatus",err.message||"Ocurrió un error al guardar.",true);}});
+  fillTypes();
+  db.auth.getSession().then(async({data})=>{if(data.session?.user){if(data.session.user.id===ADMIN_UID)await enterApp(data.session.user);else await db.auth.signOut();}});
+})();
+</script>
+</body>
+</html>
